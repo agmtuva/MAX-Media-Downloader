@@ -1,0 +1,59 @@
+name: Build signed Windows release
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
+permissions:
+  contents: write
+concurrency:
+  group: max-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install packaging
+          python ci_check.py
+      - name: Build and test
+        if: steps.check.outputs.build == 'true' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          PYMAX_VERSION: ${{ steps.check.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE) { exit 1 }
+          python -m pip install --upgrade "maxapi-python==$env:PYMAX_VERSION"
+          if ($LASTEXITCODE) { exit 1 }
+          if ($env:PYMAX_VERSION -eq '2.5.0') { python compat.py }
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "from pathlib import Path;p=Path('releases.py');s=p.read_text('utf8');p.write_text(s.replace('VERSION=(3,0,0)', 'VERSION=(3,1,'+__import__('os').environ['RUN_NUMBER']+')'),'utf8')"
+          python -m PyInstaller --noconfirm --distpath release MAX-Media-Downloader.spec
+          if ($LASTEXITCODE) { exit 1 }
+          $test = Start-Process .\release\MAX-Media-Downloader.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($test.ExitCode) { exit 1 }
+      - name: Sign release and publish
+        if: steps.check.outputs.build == 'true' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          MAX_SIGNING_KEY: ${{ secrets.MAX_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PYMAX_VERSION: ${{ steps.check.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python ci_sign.py
+          if ($LASTEXITCODE) { exit 1 }
+          python tests_v3.py
+          if ($LASTEXITCODE) { exit 1 }
+          $tag = "v3.1.$env:RUN_NUMBER"
+          gh release create $tag release/MAX-Media-Downloader.exe release/update.json --target $env:GITHUB_SHA --title "MAX Media Downloader $tag" --notes "PyMax: $env:PYMAX_VERSION"
+          if ($LASTEXITCODE) { exit 1 }
