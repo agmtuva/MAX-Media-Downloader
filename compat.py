@@ -1,5 +1,6 @@
 from pathlib import Path
-p,=[p for p in Path('.venv/Lib/site-packages/pymax').rglob('inline.py') if 'class CallbackButton(' in p.read_text('utf8')]
+import pymax
+p,=[p for p in Path(pymax.__file__).parent.rglob('inline.py') if 'class CallbackButton(' in p.read_text('utf8')]
 s=p.read_text('utf8')
 if '    intent: str\n' in s:
     assert s.count('    intent: str\n')==1
