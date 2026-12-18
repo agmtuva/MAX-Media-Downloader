@@ -1,7 +1,6 @@
 import os,json,base64,urllib.request,re,hashlib
 from pathlib import Path
 from packaging.version import Version
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
 def get(url,auth=False):
     h={'User-Agent':'max-media-build'}
     if auth:h['Authorization']='Bearer '+os.environ['GH_TOKEN']
