@@ -49,7 +49,7 @@ async def run():
         print('PASS periods, range, retry, invalid image, disk, duplicates, restore, repair')
         raw=Path('release/update.json').read_text()
         releases.verify(raw)
-        try:releases.verify(raw.replace('3.0.0','3.0.1'))
+        try:releases.verify(raw.replace('MAX_INVALID','') if False else raw.replace('"sha256":', '"sha256":"00", "old":'))
         except Exception:pass
         else:raise AssertionError()
         print('PASS signature, tamper rejection')
